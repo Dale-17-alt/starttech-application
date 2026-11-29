@@ -7,8 +7,8 @@ import (
 	// "strconv"
 	"time"
 
-	"github.com/redis/go-redis/v9"
 	"github.com/Innocent9712/much-to-do/Server/MuchToDo/internal/config"
+	"github.com/redis/go-redis/v9"
 )
 
 // Cache defines the interface for a caching service.
@@ -43,8 +43,8 @@ func NewCacheService(cfg config.Config) Cache {
 
 	// Ping Redis to check the connection
 	if err := rdb.Ping(context.Background()).Err(); err != nil {
-		log.Fatalf("Could not connect to Redis: %v. Caching will be disabled.", err)
-		// Fallback to no-op cache if connection fails
+		_ = rdb.Close()
+		log.Printf("Could not connect to Redis: %v. Falling back to disabled caching.", err)
 		return &NoOpCache{}
 	}
 
@@ -122,4 +122,3 @@ func (n *NoOpCache) Delete(ctx context.Context, key string) error {
 func (n *NoOpCache) Ping(ctx context.Context) error {
 	return nil
 }
-
