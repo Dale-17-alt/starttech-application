@@ -1,0 +1,90 @@
+
+services:
+  mongodb:
+    image: mongo:8.0
+    restart: unless-stopped
+    command: ["--bind_ip_all"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+      MONGO_INITDB_DATABASE: much_todo_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet -u root -p example --authenticationDatabase admin --eval 'db.adminCommand({ping:1})'"
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  redis:
+    image: redis:7.2
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      MONGO_URI: "mongodb://root:example@mongodb:27017/much_todo_db?authSource=admin"
+      DB_NAME: much_todo_db
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:-local-development-only-change-this-secret-32chars}"
+      JWT_EXPIRATION_HOURS: "72"
+      ENABLE_CACHE: "true"
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ""
+      LOG_LEVEL: INFO
+      LOG_FORMAT: json
+      ALLOWED_ORIGINS: http://localhost:8085
+      COOKIE_DOMAINS: localhost
+      SECURE_COOKIE: "false"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:8080/api/v1/health || exit 1"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8085:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  mongo_data:
+  redis_data:

@@ -1,0 +1,55 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+
+# Frontend dependencies and build files
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# Backend build files
+backend/bin/
+backend/dist/
+backend/*.exe
+backend/*.test
+backend/coverage.out
+
+# Logs
+*.log
+logs/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary files
+*.tmp
+*.temp
+# MongoDB authentication key
+backend/mongodb.key
+
+# Kubernetes secrets
+k8s/secrets.yaml
+k8s/secret.yaml
+
+# Terraform sensitive files
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx

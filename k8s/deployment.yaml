@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: backend-api
+  labels:
+    app: backend-api
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: backend-api
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  template:
+    metadata:
+      labels:
+        app: backend-api
+
+    spec:
+      containers:
+        - name: backend-api
+          image: starttech-backend-api:latest
+          imagePullPolicy: Always
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+
+          env:
+            - name: PORT
+              value: "8080"
+
+            - name: DB_NAME
+              value: "much_todo_db"
+
+            - name: JWT_EXPIRATION_HOURS
+              value: "72"
+
+            - name: ENABLE_CACHE
+              value: "true"
+
+            - name: LOG_LEVEL
+              value: "INFO"
+
+            - name: LOG_FORMAT
+              value: "json"
+
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: MONGO_URI
+
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: JWT_SECRET_KEY
+
+            - name: REDIS_ADDR
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-config
+                  key: REDIS_ADDR
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5

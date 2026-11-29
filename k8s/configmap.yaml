@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  REDIS_HOST: "REPLACE_WITH_ELASTICACHE_ENDPOINT"
+  REDIS_ADDR: "REPLACE_WITH_ELASTICACHE_ENDPOINT:6379"
