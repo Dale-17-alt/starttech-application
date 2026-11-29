@@ -43,10 +43,41 @@ jobs:
         working-directory: backend
         run: go test ./...
 
-  build-and-deploy:
-    name: Build, Scan and Deploy
+
+  build-and-scan:
+    name: Build and Scan Backend
     runs-on: ubuntu-latest
     needs: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          load: true
+          tags: backend-api:${{ github.sha }}
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: backend-api:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL
+
+  deploy:
+    name: Deploy to Amazon EKS
+    runs-on: ubuntu-latest
+    needs: [test, build-and-scan]
     if: github.event_name != 'pull_request' && vars.AWS_DEPLOY_ENABLED == 'true'
 
     permissions:
@@ -70,32 +101,13 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build backend image
+      - name: Build and push backend image
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
-          load: true
-          tags: backend-api:${{ github.sha }}
-
-      - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: backend-api:${{ github.sha }}
-          format: table
-          exit-code: '1'
-          ignore-unfixed: true
-          vuln-type: os,library
-          severity: CRITICAL
-
-      - name: Push image to Amazon ECR
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: starttech-backend-api
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          docker tag backend-api:${IMAGE_TAG} ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}
-          docker push ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}
+          push: true
+          tags: ${{ steps.login-ecr.outputs.registry }}/starttech-backend-api:${{ github.sha }}
 
       - name: Install kubectl
         uses: azure/setup-kubectl@v4
@@ -107,6 +119,7 @@ jobs:
           aws eks update-kubeconfig \
             --region "${{ vars.AWS_REGION }}" \
             --name "${{ vars.EKS_CLUSTER_NAME }}"
+
       - name: Create or update Kubernetes secrets
         env:
           MONGO_URI: ${{ secrets.MONGO_URI }}
@@ -118,6 +131,7 @@ jobs:
             --from-literal=MONGO_URI="$MONGO_URI" \
             --from-literal=JWT_SECRET_KEY="$JWT_SECRET_KEY" \
             --dry-run=client -o yaml | kubectl apply -f -
+
       - name: Deploy to Amazon EKS
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
